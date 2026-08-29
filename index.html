@@ -591,7 +591,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
     el("dias-rot").textContent = "dias até a prova, em 1º de novembro";
     el("tarja-data").textContent = "Atualizado em " + hoje.toLocaleDateString("pt-BR");
     el("ritmo").innerHTML =
-      `<span>${r.topicos_fechados} tópicos ainda fechados</span>` +
+      `<span>${r.topicos_pendentes} tópicos ainda fechados</span>` +
       `<span>${String(r.aberturas_por_dia).replace(".",",")} aberturas por dia até 28/09</span>` +
       `<span>${r.dias_ate_prazo_abertura} dias até o prazo de última abertura</span>`;
 
