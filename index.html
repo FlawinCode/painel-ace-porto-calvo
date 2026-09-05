@@ -193,10 +193,44 @@ footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--regua);
   .acoes .btn{min-width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---------- login ---------- */
+.login-env{max-width:360px;margin:18vh auto 0;padding:0 20px}
+.login-titulo{font-size:20px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.login-sub{font-size:13.5px;color:var(--grafite);margin:0 0 26px}
+.campo{margin-bottom:14px}
+.campo label{display:block;font-family:var(--dado);font-size:11px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--grafite);margin-bottom:6px}
+.campo input{width:100%;font-family:var(--texto);font-size:15px;padding:10px 12px;
+  border:1px solid var(--regua);background:var(--papel);color:var(--tinta)}
+.campo input:focus-visible{outline:2px solid var(--tinta);outline-offset:1px}
+.login-erro{color:var(--risco);font-size:13px;margin:4px 0 14px;min-height:1em}
+.login-env .btn{width:100%;padding:11px;text-align:center}
+.login-carregando{font-family:var(--dado);font-size:12px;color:var(--grafite)}
 </style>
 </head>
 <body>
-<div class="env">
+
+<div id="login-tela" class="login-env" hidden>
+  <div class="login-titulo">Painel ACE — Porto Calvo</div>
+  <p class="login-sub">Acesso restrito. Entre com e-mail e senha.</p>
+  <form id="form-login">
+    <div class="campo">
+      <label for="login-email">E-mail</label>
+      <input type="email" id="login-email" autocomplete="username" required>
+    </div>
+    <div class="campo">
+      <label for="login-senha">Senha</label>
+      <input type="password" id="login-senha" autocomplete="current-password" required>
+    </div>
+    <p class="login-erro" id="login-erro"></p>
+    <button type="submit" class="btn" id="login-botao">Entrar</button>
+  </form>
+</div>
+
+<div id="login-verificando" class="login-env login-carregando">verificando sessão</div>
+
+<div class="env" id="env-principal" hidden>
 
 <header>
   <div class="tarja">
@@ -204,6 +238,7 @@ footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--regua);
     <span class="tarja-dir">
       <span id="tarja-data">—</span>
       <button type="button" id="alternar-tema" class="alterna-tema" aria-pressed="false">Modo escuro</button>
+      <button type="button" id="sair" class="alterna-tema">Sair</button>
     </span>
   </div>
   <h1>Agente de Combate às Endemias — Porto Calvo/AL
@@ -281,10 +316,14 @@ footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--regua);
 <footer id="rodape">—</footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const API = "https://wruvptbjakmrerugacxn.supabase.co/rest/v1";
+const SUPABASE_URL = "https://wruvptbjakmrerugacxn.supabase.co";
+const API = SUPABASE_URL + "/rest/v1";
 const KEY = "sb_publishable_O3t8_vDv6P_k3xccsh462g_vDIGUZpr";
-const CAB = {apikey:KEY, Authorization:"Bearer "+KEY};
+const sb = supabase.createClient(SUPABASE_URL, KEY);
+let sessao = null;
+const CAB = () => ({apikey:KEY, Authorization:"Bearer "+(sessao ? sessao.access_token : KEY)});
 
 const PESO = {
   "Conhecimentos Profissionais":                       {q:15, pts:39.0},
@@ -327,7 +366,7 @@ const atraso = s => s ? Math.round((hoje - new Date(s+"T00:00:00")) / 864e5) : n
 const plural = (n,u,p) => n + " " + (Math.abs(n) === 1 ? u : p);
 
 async function ler(rota){
-  const r = await fetch(API + "/" + rota, {headers:CAB});
+  const r = await fetch(API + "/" + rota, {headers:CAB()});
   if(!r.ok) throw new Error(rota + " → " + r.status);
   return r.json();
 }
@@ -516,7 +555,7 @@ function desenhaCartao(){
     b.disabled = true;
     try{
       await fetch(API + "/rpc/cartao_revisado", {
-        method:"POST", headers:{...CAB, "Content-Type":"application/json"},
+        method:"POST", headers:{...CAB(), "Content-Type":"application/json"},
         body: JSON.stringify({p_id:c.id, p_lembrou: b.dataset.r === "1"})
       });
       c.proxima = "9999-12-31";
@@ -565,7 +604,10 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 });
 
 /* ================= carga ================= */
-(async function(){
+let carregado = false;
+async function carregarPainel(){
+  if(carregado) return;
+  carregado = true;
   try{
     const [conf, janela, fila, ritmo, avisos, erros, cartoes, sess, blocos, tops, projecao] = await Promise.all([
       ler("config?select=chave,valor"),
@@ -624,7 +666,47 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
       ". Confira a conexão e recarregue a página.";
     document.querySelectorAll(".carregando").forEach(n => n.textContent = "");
   }
-})();
+}
+
+/* ================= login ================= */
+function mostrarPainel(){
+  el("login-verificando").hidden = true;
+  el("login-tela").hidden = true;
+  el("env-principal").hidden = false;
+  carregarPainel();
+}
+function mostrarLogin(){
+  el("login-verificando").hidden = true;
+  el("env-principal").hidden = true;
+  el("login-tela").hidden = false;
+}
+
+el("form-login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const botao = el("login-botao"), erro = el("login-erro");
+  erro.textContent = "";
+  botao.disabled = true; botao.textContent = "Entrando…";
+  const { error } = await sb.auth.signInWithPassword({
+    email: el("login-email").value.trim(),
+    password: el("login-senha").value
+  });
+  botao.disabled = false; botao.textContent = "Entrar";
+  if(error) erro.textContent = "E-mail ou senha incorretos.";
+});
+
+el("sair").onclick = async () => {
+  await sb.auth.signOut();
+};
+
+sb.auth.onAuthStateChange((_evento, s) => {
+  sessao = s;
+  if(s) mostrarPainel(); else mostrarLogin();
+});
+
+sb.auth.getSession().then(({data}) => {
+  sessao = data.session;
+  if(sessao) mostrarPainel(); else mostrarLogin();
+});
 </script>
 </body>
 </html>
