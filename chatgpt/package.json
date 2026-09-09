@@ -1,0 +1,12 @@
+{
+  "name": "painel-ace-porto-calvo-chatgpt",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app.js --bundle --format=esm --target=es2022 --minify --outfile=app.bundle.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {"@supabase/supabase-js": "2.115.0"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}
